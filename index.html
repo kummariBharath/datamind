@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DataMind · Local Analyst</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --ink: #0f1923;
+  --paper: #f5f0e8;
+  --cream: #ede8dc;
+  --warm: #d4c9b2;
+  --accent: #e8420e;
+  --blue: #1a5fb4;
+  --green: #2d8c45;
+  --text: #1a2332;
+  --muted: #8a7f72;
+  --border: #c8bfb0;
+  --surface: #faf7f2;
+  --highlight: #fff8e6;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'IBM Plex Mono',monospace;background:var(--paper);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+::-webkit-scrollbar{width:3px;height:3px;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(7px);}to{opacity:1;transform:translateY(0);}}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* HEADER */
+header{display:flex;align-items:center;justify-content:space-between;padding:0 22px;height:52px;background:var(--ink);flex-shrink:0;}
+.logo{font-family:'DM Serif Display',serif;font-size:21px;color:var(--paper);letter-spacing:-0.02em;}
+.logo em{color:var(--accent);font-style:italic;}
+.tag{font-size:10px;letter-spacing:.18em;color:var(--warm);text-transform:uppercase;padding:2px 8px;border:1px solid rgba(255,255,255,.14);border-radius:2px;margin-left:10px;}
+.hdr-right{display:flex;align-items:center;gap:12px;}
+.online-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;}
+.hdr-label{font-size:10px;letter-spacing:.1em;color:var(--warm);opacity:.8;}
+.reset-btn{font-size:11px;padding:5px 12px;background:transparent;border:1px solid rgba(255,255,255,.18);color:var(--warm);cursor:pointer;font-family:inherit;letter-spacing:.08em;border-radius:3px;transition:background .2s;}
+.reset-btn:hover{background:rgba(255,255,255,.1);}
+
+/* LAYOUT */
+.layout{display:grid;grid-template-columns:260px 1fr 275px;flex:1;overflow:hidden;}
+
+/* PANEL HEADER */
+.ph{padding:11px 15px;border-bottom:1px solid var(--border);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);font-weight:600;background:var(--surface);display:flex;align-items:center;gap:7px;flex-shrink:0;}
+.ph-icon{color:var(--accent);}
+
+/* LEFT PANEL */
+.left{background:var(--cream);border-right:2px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;}
+.drop-zone{margin:13px;border:2px dashed var(--border);border-radius:6px;padding:16px 12px;text-align:center;cursor:pointer;background:var(--surface);transition:all .2s;}
+.drop-zone:hover{border-color:var(--accent);background:#fff8f6;}
+.drop-icon{font-size:24px;margin-bottom:5px;}
+.drop-text{font-size:11px;color:var(--muted);line-height:1.6;}
+.drop-text strong{color:var(--text);display:block;margin-bottom:2px;}
+.or-line{display:flex;align-items:center;gap:8px;margin:0 13px 9px;font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;}
+.or-line::before,.or-line::after{content:'';flex:1;height:1px;background:var(--border);}
+.field-lbl{padding:0 13px 5px;font-size:10px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;}
+#csvInput{margin:0 13px;width:calc(100% - 26px);height:80px;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:8px;font-family:inherit;font-size:11px;color:var(--text);resize:none;transition:border-color .2s;}
+#csvInput:focus{outline:none;border-color:var(--blue);}
+#csvInput::placeholder{color:var(--muted);}
+.load-btn{margin:9px 13px 0;width:calc(100% - 26px);padding:8px;background:var(--ink);color:var(--paper);border:none;border-radius:4px;font-family:inherit;font-size:11px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:background .2s;}
+.load-btn:hover{background:var(--accent);}
+.sample-lbl{padding:13px 13px 5px;font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);}
+.samp{margin:0 13px 5px;padding:7px 10px;background:transparent;border:1px solid var(--border);border-radius:4px;font-family:inherit;font-size:10px;color:var(--text);cursor:pointer;text-align:left;display:flex;align-items:center;gap:6px;transition:all .2s;width:calc(100% - 26px);}
+.samp:hover{border-color:var(--blue);color:var(--blue);background:#f0f5ff;}
+.preview{display:none;flex-direction:column;gap:7px;padding:13px;border-top:1px solid var(--border);margin-top:3px;}
+.preview.show{display:flex;}
+.stat-card{background:white;border:1px solid var(--border);border-radius:4px;padding:9px 11px;}
+.stat-lbl{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:3px;}
+.stat-val{font-family:'DM Serif Display',serif;font-size:23px;color:var(--text);line-height:1;}
+.stat-sub{font-size:10px;color:var(--muted);margin-top:2px;}
+.col-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;}
+.chip{padding:2px 7px;border-radius:3px;font-size:10px;}
+.chip.num{background:var(--blue);color:white;}
+.chip.str{background:var(--muted);color:white;}
+
+/* CENTER */
+.center{display:flex;flex-direction:column;overflow:hidden;background:var(--surface);}
+.messages{flex:1;overflow-y:auto;padding:20px 22px;display:flex;flex-direction:column;gap:14px;}
+.message{display:flex;gap:11px;animation:fadeUp .22s ease-out;}
+.avatar{width:29px;height:29px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;margin-top:1px;}
+.avatar.ai{background:var(--ink);color:var(--paper);font-family:'DM Serif Display',serif;font-size:14px;}
+.avatar.user{background:var(--accent);color:white;font-size:11px;}
+.msg-body{flex:1;max-width:680px;}
+.msg-role{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:4px;}
+.msg-role.ai{color:var(--ink);font-weight:600;}
+.msg-text{font-size:13px;line-height:1.75;color:var(--text);}
+.msg-text p{margin-bottom:8px;}
+.msg-text p:last-child{margin-bottom:0;}
+.msg-text b{font-weight:600;color:var(--ink);}
+.msg-text ul{padding-left:16px;margin:6px 0;}
+.msg-text li{margin-bottom:4px;line-height:1.6;}
+
+/* RESULT BLOCKS */
+.result-title{font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);margin:12px 0 6px;}
+.result-text{font-size:13px;line-height:1.7;margin-bottom:8px;}
+
+/* TABLE */
+.data-table{width:100%;border-collapse:collapse;font-size:11px;margin:8px 0 12px;overflow:hidden;border-radius:5px;}
+.data-table th{background:var(--ink);color:var(--paper);padding:6px 10px;text-align:left;font-size:9px;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;}
+.data-table td{padding:6px 10px;border-bottom:1px solid #e8e0d4;color:var(--text);white-space:nowrap;}
+.data-table tr:nth-child(even) td{background:#faf7f2;}
+.data-table tr:hover td{background:#fff3e0;}
+
+/* CHART WRAPPER */
+.chart-wrap{background:white;border:1px solid var(--border);border-radius:6px;padding:14px;margin:10px 0;}
+.chart-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.chart-title{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);}
+.chart-badge{padding:2px 7px;border-radius:3px;font-size:9px;letter-spacing:.1em;background:var(--cream);color:var(--muted);text-transform:uppercase;}
+.chart-canvas-wrap{position:relative;height:210px;}
+
+/* THINKING DOTS */
+.thinking{display:flex;gap:5px;align-items:center;padding:4px 0;}
+.dot-pulse{width:7px;height:7px;border-radius:50%;background:var(--accent);}
+
+/* INPUT BAR */
+.input-bar{padding:11px 22px;border-top:2px solid var(--border);background:var(--cream);flex-shrink:0;}
+.input-row{display:flex;gap:9px;align-items:flex-end;}
+#userInput{flex:1;background:white;border:1.5px solid var(--border);border-radius:6px;padding:9px 12px;font-family:inherit;font-size:13px;color:var(--text);resize:none;min-height:42px;max-height:96px;line-height:1.5;transition:border-color .2s;overflow-y:auto;}
+#userInput:focus{outline:none;border-color:var(--blue);}
+#userInput::placeholder{color:var(--muted);}
+.send-btn{height:42px;padding:0 16px;background:var(--ink);color:var(--paper);border:none;border-radius:6px;font-family:inherit;font-size:12px;letter-spacing:.1em;cursor:pointer;transition:background .2s;white-space:nowrap;text-transform:uppercase;}
+.send-btn:hover:not(:disabled){background:var(--accent);}
+.send-btn:disabled{opacity:.4;cursor:not-allowed;}
+.hints{margin-top:6px;display:flex;gap:5px;flex-wrap:wrap;}
+.hint{padding:3px 9px;background:white;border:1px solid var(--border);border-radius:20px;font-size:10px;color:var(--muted);cursor:pointer;transition:all .18s;white-space:nowrap;font-family:inherit;}
+.hint:hover{border-color:var(--blue);color:var(--blue);background:#f0f5ff;}
+
+/* RIGHT PANEL */
+.right{background:var(--cream);border-left:2px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.insight-list{flex:1;overflow-y:auto;padding:9px;display:flex;flex-direction:column;gap:6px;}
+.empty-state{text-align:center;padding:38px 14px;color:var(--muted);font-size:12px;line-height:1.8;}
+.empty-icon{font-size:28px;margin-bottom:9px;opacity:.35;}
+.ins-card{background:white;border:1px solid var(--border);border-radius:5px;padding:9px 10px;animation:fadeUp .25s ease-out;}
+.ins-tag{font-size:9px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:4px;display:flex;align-items:center;gap:4px;}
+.ins-num{width:15px;height:15px;border-radius:50%;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:600;flex-shrink:0;}
+.ins-text{font-size:11px;line-height:1.55;color:var(--text);}
+.ins-count{padding:7px 9px;border-top:1px solid var(--border);font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;flex-shrink:0;}
+
+/* TOAST */
+#toast{display:none;position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:#1e1e1e;color:#fbbf24;font-size:12px;padding:8px 16px;border-radius:6px;z-index:999;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.3);}
+
+/* callout */
+.callout{background:var(--highlight);border-left:3px solid #f0ad00;padding:9px 13px;margin:7px 0;border-radius:0 4px 4px 0;font-size:12px;line-height:1.6;}
+.callout-title{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#8a6800;font-weight:600;margin-bottom:3px;}
+</style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<header>
+  <div style="display:flex;align-items:center;">
+    <div class="logo">Data<em>Mind</em></div>
+    <div class="tag">Local Analyst · No API</div>
+  </div>
+  <div class="hdr-right">
+    <div class="online-dot"></div>
+    <span class="hdr-label">100% OFFLINE</span>
+    <button class="reset-btn" onclick="resetSession()">↺ Reset</button>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- LEFT: Data Input -->
+  <div class="left">
+    <div class="ph"><span class="ph-icon">⬆</span> Data Input</div>
+
+    <div class="drop-zone" id="dropZone"
+      onclick="document.getElementById('fileInput').click()"
+      ondragover="ev.preventDefault();this.style.borderColor='#e8420e'" 
+      ondragleave="this.style.borderColor='#c8bfb0'"
+      ondrop="handleDrop(event)">
+      <div class="drop-icon">📂</div>
+      <div class="drop-text"><strong>Drop CSV / JSON here</strong>Click to browse files</div>
+    </div>
+    <input type="file" id="fileInput" accept=".csv,.json" style="display:none" onchange="handleFileUpload(event)">
+
+    <div class="or-line">or paste data</div>
+    <div class="field-lbl">CSV / JSON</div>
+    <textarea id="csvInput" placeholder="Month,Sales,Costs&#10;Jan,42000,28000&#10;Feb,51000,31000"></textarea>
+    <button class="load-btn" onclick="loadData()">⬆ Load & Analyze</button>
+
+    <div class="sample-lbl">Sample Datasets</div>
+    <button class="samp" onclick="loadSample('sales')">📊 Monthly Sales</button>
+    <button class="samp" onclick="loadSample('users')">👥 User Growth</button>
+    <button class="samp" onclick="loadSample('products')">🎯 Product Performance</button>
+
+    <div class="preview" id="preview">
+      <div class="stat-card">
+        <div class="stat-lbl">Rows</div>
+        <div class="stat-val" id="pRows">—</div>
+        <div class="stat-sub">data points</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-lbl">Columns</div>
+        <div class="stat-val" id="pCols">—</div>
+        <div class="col-chips" id="pChips"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER: Chat -->
+  <div class="center">
+    <div class="messages" id="messages">
+      <div class="message">
+        <div class="avatar ai">D</div>
+        <div class="msg-body">
+          <div class="msg-role ai">DataMind</div>
+          <div class="msg-text">
+            <p>Hello! I'm <b>DataMind</b> — a fully local data analyst. <b>No API, no server, instant results.</b></p>
+            <div class="callout">
+              <div class="callout-title">How to start</div>
+              Load a CSV/JSON dataset on the left (or try a sample), then ask me anything. I'll compute stats, draw charts, and surface insights — all in your browser.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-bar">
+      <div class="input-row">
+        <textarea id="userInput" placeholder="Ask me to analyze, chart, or summarize your data..."
+          onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage();}"
+          oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,96)+'px'"></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()">Analyze →</button>
+      </div>
+      <div class="hints" id="hints">
+        <span class="hint" onclick="useHint(this)">Show trends</span>
+        <span class="hint" onclick="useHint(this)">Bar chart</span>
+        <span class="hint" onclick="useHint(this)">Line chart</span>
+        <span class="hint" onclick="useHint(this)">Pie chart</span>
+        <span class="hint" onclick="useHint(this)">Top performers</span>
+        <span class="hint" onclick="useHint(this)">Find anomalies</span>
+        <span class="hint" onclick="useHint(this)">Executive summary</span>
+        <span class="hint" onclick="useHint(this)">Statistics</span>
+        <span class="hint" onclick="useHint(this)">Correlation</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Insights -->
+  <div class="right">
+    <div class="ph"><span class="ph-icon">💡</span> Insights</div>
+    <div class="insight-list" id="insightList">
+      <div class="empty-state"><div class="empty-icon">🔍</div>Insights appear here as you analyze your data.</div>
+    </div>
+    <div class="ins-count" id="insCount">0 insights</div>
+  </div>
+
+</div>
+
+<script>
+// ── Globals ────────────────────────────────────────────────────────────────────
+let dataset = null;
+let insightCount = 0;
+let chartRegistry = {};
+
+const PALETTE = ['#e8420e','#1a5fb4','#2d8c45','#9b59b6','#f39c12','#16a085','#c0392b','#2980b9'];
+
+// ── Sample Data ────────────────────────────────────────────────────────────────
+const SAMPLES = {
+  sales:`Month,Revenue,Costs,Profit,Units
+Jan,42000,28000,14000,210
+Feb,51000,31000,20000,255
+Mar,47500,30000,17500,237
+Apr,63000,38000,25000,315
+May,58000,35000,23000,290
+Jun,72000,42000,30000,360
+Jul,69000,40000,29000,345
+Aug,78000,45000,33000,390
+Sep,84000,48000,36000,420
+Oct,91000,52000,39000,455
+Nov,107000,60000,47000,535
+Dec,125000,70000,55000,625`,
+  users:`Week,New_Users,Active_Users,Churned,Retention
+W1,1200,8400,320,96.2
+W2,1450,9500,410,95.7
+W3,1100,10200,380,96.3
+W4,1800,11600,420,96.4
+W5,2100,13200,510,96.1
+W6,1950,14800,490,96.7
+W7,2400,16900,560,96.7
+W8,2800,19200,620,96.8
+W9,3100,21900,680,96.9
+W10,3500,25000,750,97.0`,
+  products:`Product,Q1,Q2,Q3,Q4,Rating
+Alpha Pro,12400,15600,18900,24500,4.8
+Beta Suite,8900,9200,8700,10100,3.9
+Gamma Tool,3200,5800,7400,9200,4.5
+Delta Pack,21000,19800,22300,28900,4.2
+Epsilon App,1500,3200,6700,11200,4.7
+Zeta Service,5400,5900,6200,7100,3.6
+Eta Platform,9800,12400,15600,19800,4.4`
+};
+
+// ── Parse ──────────────────────────────────────────────────────────────────────
+function parseCSV(raw) {
+  const lines = raw.trim().split('\n').filter(l => l.trim());
+  const columns = lines[0].split(',').map(c => c.trim());
+  const rows = lines.slice(1).map(line => {
+    const vals = line.split(',').map(v => v.trim());
+    const obj = {};
+    columns.forEach((col, i) => {
+      const n = parseFloat(vals[i]);
+      obj[col] = isNaN(n) ? (vals[i] || '') : n;
+    });
+    return obj;
+  });
+  return { columns, rows };
+}
+
+function parseJSON(raw) {
+  const data = JSON.parse(raw);
+  const arr = Array.isArray(data) ? data : [data];
+  return { columns: Object.keys(arr[0]), rows: arr };
+}
+
+// ── Stats helpers ──────────────────────────────────────────────────────────────
+const numCols = d => d.columns.filter(c => d.rows.some(r => typeof r[c] === 'number'));
+const strCols = d => d.columns.filter(c => d.rows.every(r => typeof r[c] !== 'number'));
+
+function fmt(n) {
+  if (typeof n !== 'number') return String(n);
+  if (n >= 1e6) return (n/1e6).toFixed(2)+'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1)+'k';
+  return n % 1 === 0 ? n.toLocaleString() : n.toFixed(2);
+}
+
+function colStats(d, col) {
+  const vals = d.rows.map(r => r[col]).filter(v => typeof v === 'number');
+  if (!vals.length) return null;
+  const sum = vals.reduce((a,b)=>a+b,0);
+  const mean = sum/vals.length;
+  const sorted = [...vals].sort((a,b)=>a-b);
+  const median = sorted.length%2===0?(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2:sorted[Math.floor(sorted.length/2)];
+  const std = Math.sqrt(vals.reduce((a,b)=>a+(b-mean)**2,0)/vals.length);
+  const growth = vals.length>1?((vals[vals.length-1]-vals[0])/Math.abs(vals[0]||1))*100:0;
+  return { sum, mean, median, std, min:sorted[0], max:sorted[sorted.length-1], count:vals.length, growth, vals };
+}
+
+// ── ANALYSIS ENGINE ────────────────────────────────────────────────────────────
+function analyze(q) {
+  q = q.toLowerCase();
+  const d = dataset;
+  const nc = numCols(d);
+  const sc = strCols(d);
+  const results = [];
+  const kw = (...w) => w.some(x => q.includes(x));
+
+  // Find target column from query
+  const targetCol = nc.find(c => q.includes(c.toLowerCase())) || nc[0];
+  const labelCol = sc[0];
+  const labels = d.rows.map((r,i) => labelCol ? String(r[labelCol]) : `#${i+1}`);
+
+  // ── TREND / LINE
+  if (kw('trend','over time','progress','change','growth','line chart','line graph','evolv','increas','decreas')) {
+    const cols = nc.filter(c => q.includes(c.toLowerCase()));
+    const useCols = cols.length ? cols : nc.slice(0,3);
+    results.push({
+      type:'chart', chartType:'line',
+      title: useCols.length>1 ? `Trends: ${useCols.join(', ')}` : `${useCols[0]} — Trend`,
+      labels,
+      datasets: useCols.map(col => ({ label:col, data:d.rows.map(r=>r[col]) })),
+      insights: useCols.map(col => {
+        const s = colStats(d,col);
+        return { type: s.growth>0?'positive':'warning', text:`${col} ${s.growth>0?'grew':'declined'} ${Math.abs(s.growth).toFixed(1)}% from ${fmt(s.vals[0])} → ${fmt(s.vals[s.vals.length-1])}` };
+      })
+    });
+  }
+
+  // ── BAR CHART
+  if (kw('bar chart','bar graph','bar','column chart','compar','versus',' vs ','across','by')) {
+    const cols = nc.filter(c => q.includes(c.toLowerCase()));
+    const useCols = cols.length ? cols : [nc[0]];
+    results.push({
+      type:'chart', chartType:'bar',
+      title: useCols.length>1 ? `${useCols.join(' vs ')} — Bar Chart` : `${useCols[0]} — Bar Chart`,
+      labels,
+      datasets: useCols.map(col => ({ label:col, data:d.rows.map(r=>r[col]) })),
+      insights: useCols.map(col => {
+        const s = colStats(d,col);
+        return { type:'finding', text:`${col}: max ${fmt(s.max)}${labelCol?' at '+d.rows[d.rows.map(r=>r[col]).indexOf(s.max)][labelCol]:''}, min ${fmt(s.min)}, avg ${fmt(s.mean)}` };
+      })
+    });
+  }
+
+  // ── PIE / DOUGHNUT
+  if (kw('pie','donut','doughnut','distribution','share','proportion','breakdown','percent')) {
+    const col = nc.find(c=>q.includes(c.toLowerCase())) || nc[0];
+    results.push({
+      type:'chart', chartType: kw('donut','doughnut')?'doughnut':'pie',
+      title:`${col} — ${kw('donut','doughnut')?'Doughnut':'Pie'} Distribution`,
+      labels,
+      datasets:[{ label:col, data:d.rows.map(r=>r[col]) }],
+      insights:[{ type:'finding', text:`${col} distribution across ${d.rows.length} categories. Total: ${fmt(colStats(d,col).sum)}` }]
+    });
+  }
+
+  // ── RADAR
+  if (kw('radar','spider','web chart')) {
+    results.push({
+      type:'chart', chartType:'radar',
+      title:'Multi-Metric Radar',
+      labels: nc.slice(0,6),
+      datasets: d.rows.slice(0,5).map((row,i)=>({ label: labelCol?String(row[labelCol]):`Row ${i+1}`, data:nc.slice(0,6).map(c=>row[c]||0) })),
+      insights:[{ type:'neutral', text:`Radar comparing ${Math.min(5,d.rows.length)} entries across ${Math.min(6,nc.length)} metrics` }]
+    });
+  }
+
+  // ── SCATTER
+  if (kw('scatter','correlation chart','plot')) {
+    if (nc.length>=2) {
+      const c1=nc[0],c2=nc[1];
+      results.push({
+        type:'chart', chartType:'scatter',
+        title:`Scatter: ${c1} vs ${c2}`,
+        labels:[],
+        datasets:[{
+          label:`${c1} vs ${c2}`,
+          data: d.rows.map(r=>({x:r[c1],y:r[c2]}))
+        }],
+        insights:[{ type:'finding', text:`Scatter plot of ${c1} (x-axis) vs ${c2} (y-axis)` }]
+      });
+    }
+  }
+
+  // ── MULTI / ALL
+  if (kw('all columns','all metrics','everything','all data','multi')) {
+    results.push({
+      type:'chart', chartType:'line',
+      title:'All Metrics Overview',
+      labels,
+      datasets: nc.slice(0,5).map(col=>({ label:col, data:d.rows.map(r=>r[col]) })),
+      insights:[{ type:'neutral', text:`Showing all ${Math.min(5,nc.length)} numeric columns` }]
+    });
+  }
+
+  // ── TOP PERFORMERS
+  if (kw('top','best','highest','biggest','largest','most','leader','peak')) {
+    const col = nc.find(c=>q.includes(c.toLowerCase())) || nc[0];
+    const sorted = [...d.rows].sort((a,b)=>(b[col]||0)-(a[col]||0));
+    const top = sorted.slice(0,5);
+    results.push({
+      type:'table', title:`Top 5 by ${col}`,
+      text:`Ranked by <b>${col}</b> (highest first):`,
+      rows: top.map((r,i)=>({ Rank:`#${i+1}`, ...(labelCol?{[labelCol]:r[labelCol]}: {}), [col]:fmt(r[col]) })),
+      insights:[{ type:'positive', text:`#1: ${labelCol?top[0][labelCol]+' — ':''}${fmt(top[0][col])}` }]
+    });
+    results.push({ type:'chart', chartType:'bar', title:`Top 5 — ${col}`, labels: top.map((r,i)=>labelCol?String(r[labelCol]):`#${i+1}`), datasets:[{label:col,data:top.map(r=>r[col])}], insights:[] });
+  }
+
+  // ── BOTTOM
+  if (kw('worst','lowest','smallest','least','bottom','poor')) {
+    const col = nc.find(c=>q.includes(c.toLowerCase())) || nc[0];
+    const sorted = [...d.rows].sort((a,b)=>(a[col]||0)-(b[col]||0));
+    const bot = sorted.slice(0,5);
+    results.push({
+      type:'table', title:`Bottom 5 by ${col}`,
+      text:`Ranked by <b>${col}</b> (lowest first):`,
+      rows: bot.map((r,i)=>({ Rank:`#${i+1}`, ...(labelCol?{[labelCol]:r[labelCol]}: {}), [col]:fmt(r[col]) })),
+      insights:[{ type:'warning', text:`Lowest: ${labelCol?bot[0][labelCol]+' — ':''}${fmt(bot[0][col])}` }]
+    });
+  }
+
+  // ── ANOMALY
+  if (kw('anomal','outlier','unusual','spike','weird','abnormal','irregular')) {
+    const insArr = [];
+    nc.forEach(col => {
+      const s = colStats(d,col);
+      if (!s) return;
+      d.rows.forEach(r => {
+        const z = (r[col]-s.mean)/(s.std||1);
+        if (Math.abs(z)>2) insArr.push({ type:Math.abs(z)>3?'warning':'finding', text:`${labelCol?r[labelCol]+': ':''}${col}=${fmt(r[col])} (z=${z.toFixed(1)}, ${Math.abs(z)>3?'extreme':'mild'} outlier)` });
+      });
+    });
+    results.push({
+      type:'table', title:'Anomaly Detection',
+      text: insArr.length ? `Found <b>${insArr.length} anomalies</b> (|z-score| > 2):` : '<b>No anomalies found.</b> All values within 2 standard deviations.',
+      rows: insArr.length ? insArr.map((x,i)=>({No:i+1,Finding:x.text})) : [],
+      insights: insArr.length ? insArr : [{type:'positive',text:'Data looks clean — no outliers detected'}]
+    });
+  }
+
+  // ── CORRELATION
+  if (kw('correlat','relation','affect','impact','influenc','link','associat')) {
+    if (nc.length>=2) {
+      const c1=nc[0],c2=nc.find(c=>q.includes(c.toLowerCase())&&c!==c1)||nc[1];
+      const v1=d.rows.map(r=>r[c1]),v2=d.rows.map(r=>r[c2]);
+      const m1=v1.reduce((a,b)=>a+b,0)/v1.length,m2=v2.reduce((a,b)=>a+b,0)/v2.length;
+      const cov=v1.reduce((a,b,i)=>a+(b-m1)*(v2[i]-m2),0)/v1.length;
+      const s1=Math.sqrt(v1.reduce((a,b)=>a+(b-m1)**2,0)/v1.length);
+      const s2=Math.sqrt(v2.reduce((a,b)=>a+(b-m2)**2,0)/v2.length);
+      const r=s1&&s2?cov/(s1*s2):0;
+      const str=Math.abs(r)>0.8?'strong':Math.abs(r)>0.5?'moderate':Math.abs(r)>0.3?'weak':'negligible';
+      const dir=r>0?'positive':'negative';
+      results.push({
+        type:'table',
+        title:`Correlation: ${c1} vs ${c2}`,
+        text:`Pearson r = <b>${r.toFixed(3)}</b> — ${str} ${dir} correlation`,
+        rows:[{Metric:'Pearson r',Value:r.toFixed(3)},{Metric:'Strength',Value:str},{Metric:'Direction',Value:dir},{Metric:'Interpretation',Value:r>0?'Move together':'Move opposite'}],
+        insights:[{ type:Math.abs(r)>0.6?'positive':'finding', text:`${c1} & ${c2}: ${str} ${dir} correlation (r=${r.toFixed(3)})` }]
+      });
+      results.push({ type:'chart', chartType:'line', title:`${c1} vs ${c2}`, labels, datasets:[{label:c1,data:d.rows.map(r=>r[c1])},{label:c2,data:d.rows.map(r=>r[c2])}], insights:[] });
+    }
+  }
+
+  // ── STATISTICS
+  if (kw('stat','statistic','descriptive','std','variance','median','mean','average','avg','min','max')) {
+    const col = nc.find(c=>q.includes(c.toLowerCase())) || nc[0];
+    const s = colStats(d, col);
+    results.push({
+      type:'table', title:`Statistics — ${col}`,
+      text:`Full descriptive statistics for <b>${col}</b>:`,
+      rows:[
+        {Metric:'Count',Value:s.count},
+        {Metric:'Sum',Value:fmt(s.sum)},
+        {Metric:'Mean',Value:fmt(s.mean)},
+        {Metric:'Median',Value:fmt(s.median)},
+        {Metric:'Std Dev',Value:fmt(s.std)},
+        {Metric:'Min',Value:fmt(s.min)},
+        {Metric:'Max',Value:fmt(s.max)},
+        {Metric:'Range',Value:fmt(s.max-s.min)},
+        {Metric:'Growth',Value:(s.growth>0?'▲ ':'▼ ')+Math.abs(s.growth).toFixed(1)+'%'}
+      ],
+      insights:[
+        {type:s.growth>0?'positive':'warning', text:`${col} overall ${s.growth>0?'growth':'decline'}: ${Math.abs(s.growth).toFixed(1)}%`},
+        {type:'finding', text:`Variability: std dev is ${(s.std/s.mean*100).toFixed(1)}% of mean`}
+      ]
+    });
+  }
+
+  // ── TOTAL / SUM
+  if (kw('total','sum','cumul','overall')) {
+    const stats = nc.map(col=>({col,s:colStats(d,col)})).filter(x=>x.s);
+    results.push({
+      type:'table', title:'Column Totals',
+      text:'Sum of all values per numeric column:',
+      rows: stats.map(({col,s})=>({Column:col,Total:fmt(s.sum),Average:fmt(s.mean),Count:s.count})),
+      insights:[{type:'finding',text:`Largest total: ${stats.sort((a,b)=>b.s.sum-a.s.sum)[0]?.col} = ${fmt(stats[0]?.s.sum)}`}]
+    });
+  }
+
+  // ── EXECUTIVE SUMMARY
+  if (kw('executive','summar','overview','report','brief','highlight','key','finding','insight','describe','what','about','show','tell')) {
+    const stats = nc.map(col=>({col,s:colStats(d,col)})).filter(x=>x.s);
+    results.push({
+      type:'table', title:'Executive Summary',
+      text:`Analysis of <b>${d.rows.length} records × ${d.columns.length} fields</b>. Key metrics:`,
+      rows: stats.map(({col,s})=>({
+        Metric:col,
+        Total:fmt(s.sum),
+        Average:fmt(s.mean),
+        Peak:fmt(s.max),
+        Trend:s.growth>0?`▲ ${s.growth.toFixed(1)}%`:`▼ ${Math.abs(s.growth).toFixed(1)}%`
+      })),
+      insights: stats.map(({col,s})=>({
+        type:s.growth>20?'positive':s.growth<-10?'warning':'finding',
+        text:`${col}: avg ${fmt(s.mean)}, ${s.growth>0?'grew':'declined'} ${Math.abs(s.growth).toFixed(1)}%`
+      }))
+    });
+    if (nc[0]) {
+      results.push({
+        type:'chart', chartType:'bar',
+        title:`${nc[0]} Overview`,
+        labels,
+        datasets:[{label:nc[0],data:d.rows.map(r=>r[nc[0]])}],
+        insights:[]
+      });
+    }
+    if (nc.length>1) {
+      results.push({
+        type:'chart', chartType:'line',
+        title:'All Metrics — Trend',
+        labels,
+        datasets: nc.slice(0,4).map(col=>({label:col,data:d.rows.map(r=>r[col])})),
+        insights:[]
+      });
+    }
+  }
+
+  // ── Fallback
+  if (results.length===0) {
+    const stats = nc.map(col=>({col,s:colStats(d,col)})).filter(x=>x.s);
+    results.push({
+      type:'table', title:'Data Overview',
+      text:`Here's a summary of your <b>${d.rows.length}-row dataset</b>:`,
+      rows: stats.map(({col,s})=>({Column:col,Total:fmt(s.sum),Mean:fmt(s.mean),Min:fmt(s.min),Max:fmt(s.max)})),
+      insights: stats.map(({col,s})=>({type:s.growth>0?'positive':'finding',text:`${col}: avg ${fmt(s.mean)}, ${s.growth>0?'▲':'▼'}${Math.abs(s.growth).toFixed(1)}% overall`}))
+    });
+    if (nc[0]) results.push({ type:'chart', chartType:'bar', title:`${nc[0]} Overview`, labels, datasets:[{label:nc[0],data:d.rows.map(r=>r[nc[0]])}], insights:[] });
+  }
+
+  return results;
+}
+
+// ── Render a Chart.js chart ────────────────────────────────────────────────────
+function renderChart(result) {
+  const id = 'chart-' + Math.random().toString(36).slice(2,9);
+  const div = document.createElement('div');
+  div.className = 'chart-wrap';
+  div.innerHTML = `
+    <div class="chart-head">
+      <span class="chart-title">${escH(result.title)}</span>
+      <span class="chart-badge">${escH(result.chartType)}</span>
+    </div>
+    <div class="chart-canvas-wrap"><canvas id="${id}"></canvas></div>`;
+
+  // Style datasets
+  const ds = result.datasets.map((d,i)=>({
+    ...d,
+    backgroundColor: result.chartType==='line'
+      ? PALETTE[i%PALETTE.length]+'30'
+      : result.chartType==='pie'||result.chartType==='doughnut'
+        ? PALETTE.map(c=>c+'dd')
+        : PALETTE[i%PALETTE.length]+'cc',
+    borderColor: result.chartType==='pie'||result.chartType==='doughnut'
+      ? PALETTE.map(c=>c)
+      : PALETTE[i%PALETTE.length],
+    borderWidth: 2,
+    tension: result.chartType==='line'?0.4:undefined,
+    fill: result.chartType==='line'?false:undefined,
+    pointRadius: result.chartType==='line'?3.5:undefined,
+    pointHoverRadius: result.chartType==='line'?5:undefined,
+  }));
+
+  const isPolar = result.chartType==='pie'||result.chartType==='doughnut';
+
+  setTimeout(()=>{
+    const canvas = document.getElementById(id);
+    if (!canvas) return;
+    if (chartRegistry[id]) chartRegistry[id].destroy();
+    const cfg = {
+      type: result.chartType,
+      data: { labels: result.labels, datasets: ds },
+      options: {
+        responsive:true,
+        maintainAspectRatio:true,
+        animation:{ duration:600 },
+        plugins:{
+          legend:{
+            display: isPolar || result.datasets.length>1,
+            labels:{ font:{family:"'IBM Plex Mono',monospace",size:10}, color:'#1a2332', padding:12 }
+          },
+          tooltip:{
+            backgroundColor:'#0f1923',
+            titleFont:{family:"'IBM Plex Mono',monospace",size:11},
+            bodyFont:{family:"'IBM Plex Mono',monospace",size:11},
+            padding:10,
+          }
+        },
+        scales: isPolar || result.chartType==='radar' ? {} : {
+          x:{ ticks:{font:{family:"'IBM Plex Mono',monospace",size:9},color:'#8a7f72',maxRotation:45}, grid:{color:'#e8e0d4'} },
+          y:{ ticks:{font:{family:"'IBM Plex Mono',monospace",size:9},color:'#8a7f72'}, grid:{color:'#e8e0d4'} }
+        }
+      }
+    };
+    if (result.chartType==='radar') {
+      cfg.options.scales = { r:{ ticks:{font:{family:"'IBM Plex Mono',monospace",size:9},color:'#8a7f72'}, grid:{color:'#e8e0d4'}, pointLabels:{font:{family:"'IBM Plex Mono',monospace",size:9}} } };
+    }
+    chartRegistry[id] = new Chart(canvas, cfg);
+  }, 60);
+
+  return div;
+}
+
+// ── Render a table result ─────────────────────────────────────────────────────
+function renderTable(result) {
+  const div = document.createElement('div');
+  let html = '';
+  if (result.title) html += `<div class="result-title">${escH(result.title)}</div>`;
+  if (result.text)  html += `<div class="result-text">${result.text}</div>`;
+  if (result.rows && result.rows.length) {
+    const keys = Object.keys(result.rows[0]);
+    html += `<table class="data-table"><thead><tr>${keys.map(k=>`<th>${escH(k)}</th>`).join('')}</tr></thead><tbody>`;
+    result.rows.forEach(row => {
+      html += `<tr>${keys.map(k=>`<td>${escH(String(row[k]||''))}</td>`).join('')}</tr>`;
+    });
+    html += '</tbody></table>';
+  }
+  div.innerHTML = html;
+  return div;
+}
+
+// ── Add message to chat ────────────────────────────────────────────────────────
+function addUserMsg(text) {
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'message';
+  div.innerHTML = `
+    <div class="avatar user">U</div>
+    <div class="msg-body">
+      <div class="msg-role">You</div>
+      <div class="msg-text"><p>${escH(text)}</p></div>
+    </div>`;
+  msgs.appendChild(div);
+  scrollBottom();
+}
+
+function addAIMsg(results) {
+  const msgs = document.getElementById('messages');
+  const wrap = document.createElement('div');
+  wrap.className = 'message';
+
+  const body = document.createElement('div');
+  body.className = 'msg-body';
+  body.innerHTML = `<div class="msg-role ai">DataMind</div>`;
+
+  const textDiv = document.createElement('div');
+  textDiv.className = 'msg-text';
+
+  results.forEach(result => {
+    if (result.type === 'chart') {
+      textDiv.appendChild(renderChart(result));
+    } else {
+      textDiv.appendChild(renderTable(result));
+    }
+    // Collect insights
+    (result.insights||[]).forEach(ins => addInsight(ins));
+  });
+
+  body.appendChild(textDiv);
+  wrap.innerHTML = `<div class="avatar ai">D</div>`;
+  wrap.appendChild(body);
+  msgs.appendChild(wrap);
+  scrollBottom();
+}
+
+function addThinking() {
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'message';
+  div.id = 'thinking';
+  div.innerHTML = `
+    <div class="avatar ai">D</div>
+    <div class="msg-body">
+      <div class="msg-role ai">DataMind</div>
+      <div class="msg-text">
+        <div class="thinking">
+          ${[0,1,2].map(i=>`<div class="dot-pulse" style="animation:pulse 1.2s ${i*0.2}s infinite"></div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+  msgs.appendChild(div);
+  scrollBottom();
+}
+
+// ── Insight panel ──────────────────────────────────────────────────────────────
+const insColors = {positive:'#2d8c45',warning:'#e8420e',finding:'#1a5fb4',neutral:'#8a7f72'};
+const insIcons  = {positive:'✅',warning:'⚠️',finding:'🔎',neutral:'📌'};
+
+function addInsight(ins) {
+  const list = document.getElementById('insightList');
+  list.querySelector('.empty-state')?.remove();
+  insightCount++;
+  const card = document.createElement('div');
+  card.className = 'ins-card';
+  card.innerHTML = `
+    <div class="ins-tag" style="color:${insColors[ins.type]||'#8a7f72'}">
+      <div class="ins-num">${insightCount}</div>
+      ${insIcons[ins.type]||'📌'} ${(ins.type||'').toUpperCase()}
+    </div>
+    <div class="ins-text">${escH(ins.text)}</div>`;
+  list.appendChild(card);
+  list.scrollTop = list.scrollHeight;
+  document.getElementById('insCount').textContent = `${insightCount} insight${insightCount!==1?'s':''}`;
+}
+
+// ── Utilities ──────────────────────────────────────────────────────────────────
+function escH(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function scrollBottom(){ const m=document.getElementById('messages'); m.scrollTop=m.scrollHeight; }
+let toastTimer;
+function showToast(msg){ const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.display='none',3000); }
+
+// ── Load data ──────────────────────────────────────────────────────────────────
+function loadData(raw) {
+  const text = raw || document.getElementById('csvInput').value.trim();
+  if (!text) { showToast('Paste some data first.'); return; }
+  try {
+    const parsed = (text.startsWith('[')||text.startsWith('{')) ? parseJSON(text) : parseCSV(text);
+    dataset = parsed;
+    renderPreview(parsed);
+    // Add loaded message
+    const msgs = document.getElementById('messages');
+    const div = document.createElement('div');
+    div.className = 'message';
+    div.style.animation = 'fadeUp .22s ease-out';
+    div.innerHTML = `
+      <div class="avatar ai">D</div>
+      <div class="msg-body">
+        <div class="msg-role ai">DataMind</div>
+        <div class="msg-text"><p>✓ Loaded <b>${parsed.rows.length} rows × ${parsed.columns.length} columns</b>: ${parsed.columns.join(', ')}. Ask me anything!</p></div>
+      </div>`;
+    msgs.appendChild(div);
+    scrollBottom();
+  } catch(e) { showToast('Could not parse — check CSV/JSON format.'); }
+}
+
+function loadSample(key) {
+  document.getElementById('csvInput').value = SAMPLES[key];
+  loadData(SAMPLES[key]);
+}
+
+function renderPreview(d) {
+  document.getElementById('pRows').textContent = d.rows.length;
+  document.getElementById('pCols').textContent = d.columns.length;
+  const chips = document.getElementById('pChips');
+  chips.innerHTML = '';
+  d.columns.forEach(col => {
+    const isNum = d.rows.some(r=>typeof r[col]==='number');
+    const chip = document.createElement('span');
+    chip.className = 'chip '+(isNum?'num':'str');
+    chip.textContent = col;
+    chips.appendChild(chip);
+  });
+  document.getElementById('preview').classList.add('show');
+}
+
+// ── File upload ────────────────────────────────────────────────────────────────
+function handleFileUpload(e) {
+  const file = e.target.files[0]; if(!file) return;
+  e.target.value='';
+  const r = new FileReader();
+  r.onload = ev => { document.getElementById('csvInput').value=ev.target.result; loadData(ev.target.result); };
+  r.readAsText(file);
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropZone').style.borderColor='#c8bfb0';
+  const file = e.dataTransfer.files[0]; if(!file) return;
+  const r = new FileReader();
+  r.onload = ev => { document.getElementById('csvInput').value=ev.target.result; loadData(ev.target.result); };
+  r.readAsText(file);
+}
+
+// ── Send message ───────────────────────────────────────────────────────────────
+function sendMessage() {
+  const input = document.getElementById('userInput');
+  const btn = document.getElementById('sendBtn');
+  const text = input.value.trim();
+  if (!text) return;
+  if (!dataset) { showToast('Load a dataset first!'); return; }
+
+  addUserMsg(text);
+  input.value = '';
+  input.style.height = 'auto';
+  btn.disabled = true;
+  addThinking();
+
+  setTimeout(() => {
+    document.getElementById('thinking')?.remove();
+    const results = analyze(text);
+    addAIMsg(results);
+    btn.disabled = false;
+    input.focus();
+  }, 280);
+}
+
+function useHint(el) {
+  document.getElementById('userInput').value = el.textContent;
+  sendMessage();
+}
+
+// ── Reset ──────────────────────────────────────────────────────────────────────
+function resetSession() {
+  if (!confirm('Reset session? All messages and insights will be cleared.')) return;
+  dataset = null; insightCount = 0;
+  Object.values(chartRegistry).forEach(c=>{ try{c.destroy();}catch(_){} });
+  chartRegistry = {};
+  document.getElementById('messages').innerHTML = `
+    <div class="message">
+      <div class="avatar ai">D</div>
+      <div class="msg-body">
+        <div class="msg-role ai">DataMind</div>
+        <div class="msg-text"><p>Session reset. Load a dataset to begin.</p></div>
+      </div>
+    </div>`;
+  document.getElementById('insightList').innerHTML = '<div class="empty-state"><div class="empty-icon">🔍</div>Insights appear here as you analyze your data.</div>';
+  document.getElementById('insCount').textContent = '0 insights';
+  document.getElementById('preview').classList.remove('show');
+  document.getElementById('csvInput').value = '';
+}
+</script>
+</body>
+</html>
